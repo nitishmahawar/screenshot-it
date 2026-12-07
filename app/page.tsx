@@ -32,16 +32,18 @@ const structuredData = {
   operatingSystem: "Any",
 };
 
-export default function Home() {
-  return (
-    <>
-      {siteUrl && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
-        />
-      )}
-      <ScreenshotTool />
-    </>
-  );
-}
+const Home = () => (
+  <>
+    {siteUrl && (
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }}
+      />
+    )}
+    <ScreenshotTool />
+  </>
+);
+
+export default Home;

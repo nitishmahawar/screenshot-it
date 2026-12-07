@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
-import "@fontsource-variable/geist";
-import "@fontsource/instrument-serif/latin-400-italic.css";
+import { fontVariables } from "./fonts";
 import "./globals.css";
 import { siteName, siteUrl } from "@/lib/site";
 
@@ -11,10 +10,14 @@ export const metadata: Metadata = {
   other: { "page-type": "software", "site-kind": "software" },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
-  return (
-    <html lang="en" data-type="software" suppressHydrationWarning>
-      <body><ThemeProvider attribute="class">{children}</ThemeProvider></body>
-    </html>
-  );
-}
+const RootLayout = ({ children }: LayoutProps<"/">) => (
+  <html lang="en" data-type="software" className={fontVariables} suppressHydrationWarning>
+    <body>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+        {children}
+      </ThemeProvider>
+    </body>
+  </html>
+);
+
+export default RootLayout;
