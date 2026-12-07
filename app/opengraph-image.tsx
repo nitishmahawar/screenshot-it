@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { siteName } from "@/lib/site";
 
@@ -8,8 +10,17 @@ export const contentType = "image/png";
 const scanIconPath =
   "M5.67127 4.25705L13.4142 12L12 13.4142L8.55382 9.96803C8.20193 10.5635 8 11.2582 8 12C8 14.2091 9.79086 16 12 16C14.2091 16 16 14.2091 16 12C16 9.87494 14.3429 8.13693 12.2503 8.00771L10.4459 6.20323C10.9416 6.07067 11.4625 6 12 6C15.3137 6 18 8.68629 18 12C18 15.3137 15.3137 18 12 18C8.68629 18 6 15.3137 6 12C6 10.7042 6.41079 9.50428 7.10925 8.52347L5.68014 7.09436C4.62708 8.44904 4 10.1513 4 12C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C10.8915 4 9.83557 4.22547 8.8757 4.63306L7.37443 3.13179C8.75768 2.40883 10.3311 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 8.87842 3.43029 6.09091 5.67127 4.25705Z";
 
-const OpenGraphImage = () =>
-  new ImageResponse(
+const OpenGraphImage = async () => {
+  const fontsDir = join(process.cwd(), "assets", "fonts");
+  const [geistPixelRegular, interRegular, interMedium, interSemibold] =
+    await Promise.all([
+      readFile(join(fontsDir, "geist-pixel-regular.ttf")),
+      readFile(join(fontsDir, "inter-regular.ttf")),
+      readFile(join(fontsDir, "inter-medium.ttf")),
+      readFile(join(fontsDir, "inter-semibold.ttf")),
+    ]);
+
+  return new ImageResponse(
     (
       <div
         style={{
@@ -18,6 +29,7 @@ const OpenGraphImage = () =>
           alignItems: "center",
           width: "100%",
           height: "100%",
+          fontFamily: "Inter",
           backgroundColor: "#F8F8F8",
           backgroundImage:
             "radial-gradient(circle at 50% 24%, rgba(112, 234, 196, 0.24) 0%, rgba(189, 209, 198, 0.12) 40%, rgba(248, 248, 248, 0) 70%)",
@@ -38,9 +50,10 @@ const OpenGraphImage = () =>
           </svg>
           <span
             style={{
-              fontSize: 28,
-              fontWeight: 600,
-              letterSpacing: "-0.02em",
+              fontFamily: "Geist Pixel",
+              fontSize: 30,
+              fontWeight: 400,
+              letterSpacing: "0em",
               color: "#1A1A1A",
             }}
           >
@@ -60,9 +73,10 @@ const OpenGraphImage = () =>
           <div
             style={{
               display: "flex",
-              fontSize: 56,
-              fontWeight: 600,
-              letterSpacing: "-0.04em",
+              fontFamily: "Geist Pixel",
+              fontSize: 58,
+              fontWeight: 400,
+              letterSpacing: "0em",
               lineHeight: 1.1,
               color: "#1A1A1A",
             }}
@@ -423,7 +437,16 @@ const OpenGraphImage = () =>
         </div>
       </div>
     ),
-    size,
+    {
+      ...size,
+      fonts: [
+        { name: "Geist Pixel", data: geistPixelRegular, style: "normal", weight: 400 },
+        { name: "Inter", data: interRegular, style: "normal", weight: 400 },
+        { name: "Inter", data: interMedium, style: "normal", weight: 500 },
+        { name: "Inter", data: interSemibold, style: "normal", weight: 600 },
+      ],
+    },
   );
+};
 
 export default OpenGraphImage;
