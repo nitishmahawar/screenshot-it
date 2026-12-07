@@ -112,6 +112,9 @@ test("capture declines optional cookies and closes optional sign-in dialogs", as
         <button onclick="document.body.dataset.consent = 'rejected'; this.parentElement.remove()">Reject all</button>
       </div>
       <div role="dialog" id="optional">Sign in for updates <button onclick="this.parentElement.remove()">Not now</button></div>
+      <dialog open id="newsletter">Weekly updates <button onclick="this.parentElement.close()">Dismiss notification</button></dialog>
+      <div class="modal" id="promo">Today's offer <button class="modal-close" onclick="this.parentElement.remove()"><svg width="12" height="12"></svg></button></div>
+      <div class="toast fade show" id="toast">Sign up for updates <button onclick="this.parentElement.remove()">No Thanks</button></div>
       <div role="dialog" id="required">Sign in to continue <button onclick="this.parentElement.remove()">Close</button></div>
       <div role="dialog" id="verification">18+ · Sign up <button onclick="this.parentElement.remove()">Close</button></div>
       <button id="outside" onclick="this.remove()">Close</button>
@@ -120,7 +123,40 @@ test("capture declines optional cookies and closes optional sign-in dialogs", as
     await dismissCapturePopups(page);
     assert.equal(await page.locator("body").getAttribute("data-consent"), "rejected");
     assert.equal(await page.locator("#optional").count(), 0);
+    assert.equal(await page.locator("#newsletter").isVisible(), false);
+    assert.equal(await page.locator("#promo").count(), 0);
+    assert.equal(await page.locator("#toast").count(), 0);
     for (const selector of ["#required", "#verification", "#outside"]) assert.equal(await page.locator(selector).isVisible(), true);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a dialog triggered by scrolling is dismissed before taking the PNG", async () => {
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 480, height: 320 } });
+    await page.setContent(`
+      <style>body { margin: 0; height: 1000px; background: rgb(36,90,120); }
+      dialog { position: fixed; inset: 0; margin: 0; background: red; }</style>
+      <dialog id="promo">Special offer <button onclick="this.parentElement.close()" aria-label="Close this dialog">×</button></dialog>
+      <script>addEventListener('scroll', () => document.querySelector('#promo').showModal(), { once: true });</script>
+    `);
+    assert.equal(await dismissCapturePopups(page), false);
+    await prepareScreenshot(page, true);
+    assert.equal(await page.locator("#promo").isVisible(), true);
+    assert.equal(await dismissCapturePopups(page), true);
+    const image = await page.screenshot({ fullPage: true });
+    const pixel = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      context.drawImage(img, 0, 0);
+      return Array.from(context.getImageData(5, 5, 1, 1).data);
+    }, `data:image/png;base64,${image.toString("base64")}`);
+    assert.deepEqual(pixel, [36, 90, 120, 255]);
   } finally {
     await browser.close();
   }

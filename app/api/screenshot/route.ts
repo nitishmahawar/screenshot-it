@@ -100,6 +100,12 @@ async function capture(url: URL, size: Viewport, fullPage: boolean, theme: Captu
       let [pageWidth, pageHeight] = await prepareScreenshot(page, fullPage);
       if (await dismissCapturePopups(page)) {
         [pageWidth, pageHeight] = await prepareScreenshot(page, fullPage);
+        if (await dismissCapturePopups(page)) {
+          [pageWidth, pageHeight] = await page.evaluate(() => {
+            window.scrollTo({ top: 0, behavior: "instant" });
+            return [document.documentElement.scrollWidth, document.documentElement.scrollHeight];
+          });
+        }
       }
       if (fullPage && (pageHeight > maxCaptureHeight || pageWidth > 4096 || pageWidth * pageHeight > 24_000_000)) {
         throw new CaptureError("This page is too large to capture as one image. Turn off Full page to capture the visible area.");

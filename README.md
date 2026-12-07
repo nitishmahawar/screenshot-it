@@ -7,7 +7,7 @@ Screenshot It turns a public web page into a PNG. Capture the entire scrollable 
 - Six viewport presets from compact mobile to wide desktop.
 - Full-page and viewport captures, with a separate light or dark preference for websites that support it.
 - Reduced motion and a scroll pass to help lazy-loaded images and scroll-reveal content render before capture.
-- Automatic dismissal of recognized optional cookie and sign-in prompts when a reject or close control is available.
+- Automatic dismissal of recognized optional cookie banners, sign-in prompts, and other dialogs with a reject or close control.
 - A scrollable, enlarged preview and in-browser cropping by drag selection or exact pixel bounds. Restore the original or download either version as a PNG.
 - A light and dark editor theme that follows the system preference until you choose one.
 
@@ -62,7 +62,7 @@ The app uses Next.js, React, and shadcn/ui. The server validates the URL and use
 - [`lib/capture-options.ts`](lib/capture-options.ts) defines the viewport and theme options.
 - [`lib/capture-proxy.ts`](lib/capture-proxy.ts) validates public network destinations.
 - [`lib/prepare-screenshot.ts`](lib/prepare-screenshot.ts) handles navigation and gives the page time to render.
-- [`lib/capture-popups.ts`](lib/capture-popups.ts) handles supported cookie and account prompts.
+- [`lib/capture-popups.ts`](lib/capture-popups.ts) dismisses supported banners and dialogs.
 
 ## Tests and production
 
