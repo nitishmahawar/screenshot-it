@@ -5,9 +5,42 @@ import { dismissCapturePopups } from "@/lib/capture-popups";
 import { publicAddress, startCaptureProxy } from "@/lib/capture-proxy";
 import { maxCaptureHeight, openCapturePage, prepareScreenshot, waitForCaptureReady } from "@/lib/prepare-screenshot";
 
-export const maxDuration = 45;
+export const maxDuration = 60;
 
 let activeCaptures = 0;
+let vercelExecutable: Promise<string> | undefined;
+
+function launchCaptureBrowser(proxyUrl: string) {
+  const onVercel = process.platform === "linux" && process.env.VERCEL === "1";
+  const configuredPath = process.env.SCREENSHOT_CHROMIUM_PATH;
+  const args = ["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"];
+
+  if (onVercel) {
+    // Concurrent cold requests must not extract the same browser into /tmp at once.
+    vercelExecutable ??= import("@sparticuz/chromium")
+      .then(({ default: serverlessChromium }) => serverlessChromium.executablePath())
+      .catch((error) => {
+        vercelExecutable = undefined;
+        throw error;
+      });
+
+    return vercelExecutable.then((executablePath) => chromium.launch({
+      executablePath,
+      timeout: 8_000,
+      proxy: { server: proxyUrl, bypass: "<-loopback>" },
+      args: [...args, "--no-zygote"],
+    }));
+  }
+
+  return chromium.launch({
+    executablePath: configuredPath,
+    channel: !configuredPath && !existsSync(chromium.executablePath()) ? "chrome" : "chromium",
+    timeout: 8_000,
+    chromiumSandbox: true,
+    proxy: { server: proxyUrl, bypass: "<-loopback>" },
+    args,
+  });
+}
 
 class CaptureError extends Error {
   constructor(message: string, readonly status = 422) {
@@ -39,16 +72,9 @@ async function capture(url: URL, size: Viewport, fullPage: boolean, theme: Captu
   let browser;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
-    const executablePath = process.env.SCREENSHOT_CHROMIUM_PATH;
-    browser = await chromium.launch({
-      executablePath,
-      channel: !executablePath && !existsSync(chromium.executablePath()) ? "chrome" : "chromium",
-      timeout: 8_000,
-      chromiumSandbox: true,
-      proxy: { server: proxy.url, bypass: "<-loopback>" },
-      args: ["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
-    }).catch(() => {
-      throw new CaptureError("The capture browser could not start. Check the server’s Chrome or Chromium setup.", 503);
+    browser = await launchCaptureBrowser(proxy.url).catch((error) => {
+      console.error("Screenshot browser startup failed", error);
+      throw new CaptureError("The capture browser could not start. Check the server logs for browser setup details.", 503);
     });
     const { width, height, device } = viewports[size];
     const context = await browser.newContext({
@@ -159,8 +185,17 @@ export async function POST(request: Request) {
     } finally {
       clearTimeout(dnsDeadline);
     }
-    const image = await capture(url, input.viewport as Viewport, input.fullPage ?? true, theme as CaptureTheme);
-    return new Response(Uint8Array.from(image), {
+    const image = Uint8Array.from(await capture(url, input.viewport as Viewport, input.fullPage ?? true, theme as CaptureTheme));
+    let offset = 0;
+    const body = new ReadableStream({
+      pull(controller) {
+        const end = Math.min(offset + 64 * 1024, image.byteLength);
+        controller.enqueue(image.subarray(offset, end));
+        offset = end;
+        if (offset === image.byteLength) controller.close();
+      },
+    });
+    return new Response(body, {
       headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
     });
   } catch (error) {

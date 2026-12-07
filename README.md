@@ -75,6 +75,10 @@ pnpm start
 
 The rendering tests use Chrome or Chromium and cover scroll reveals, website theme preferences, stalled scripts, HTTP errors, and popup dismissal. The production app needs a Node.js host with outbound access to the websites being captured.
 
+## Deploy to Vercel
+
+Deploy with the Next.js preset and Node.js 22.x or 24.x. Enable **Access to System Environment Variables** in the Vercel project's environment settings so the capture route can detect `VERCEL=1`. The route uses the packaged serverless Chromium binary on Vercel and streams PNG responses. The project includes the browser binary and Playwright metadata in the screenshot function's build trace.
+
 ## Capture limits and troubleshooting
 
 Each URL captures one document. Full-page captures support up to 4,096 pixels wide, 16,000 pixels high, and 24 megapixels. For oversized pages, turn off **Full page** to capture the selected viewport.
