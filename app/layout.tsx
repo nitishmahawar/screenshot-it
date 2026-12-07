@@ -3,14 +3,11 @@ import { ThemeProvider } from "next-themes";
 import "@fontsource-variable/geist";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "./globals.css";
-
-const title = "Screenshot It — Website screenshots";
-const description = "Capture a website at six screen sizes. Take a full-page or viewport screenshot, crop it, and download as PNG.";
+import { siteName, siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title,
-  description,
-  openGraph: { title, description, type: "website" },
+  metadataBase: siteUrl,
+  title: { default: siteName, template: `%s | ${siteName}` },
   other: { "page-type": "software", "site-kind": "software" },
 };
 

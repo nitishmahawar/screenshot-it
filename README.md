@@ -81,6 +81,8 @@ Deploy with the Next.js preset and Node.js 22.x or 24.x. Enable **Access to Syst
 
 To share rate limits across Vercel instances, create an [Upstash Redis database](https://upstash.com/docs/redis/overall/getstarted), add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to the Vercel project's environment variables, then redeploy. When neither variable is set, each instance tracks its own limit in memory. If Redis is configured but unavailable, the capture API returns HTTP `503`.
 
+The canonical URL, sitemap, and social previews use Vercel’s production domain by default. Set `SITE_URL` to your preferred production origin, including `https://`, to override it or when self-hosting. Set it before building. Vercel preview pages emit `noindex`.
+
 ## Capture limits and troubleshooting
 
 The screenshot API accepts five requests that pass input validation per fixed one-minute window, based on Vercel's client IP header. Outside Vercel, all callers share a single quota. Requests over the limit receive HTTP `429` with a `Retry-After` header. Requests that fail during capture still count toward the quota.
