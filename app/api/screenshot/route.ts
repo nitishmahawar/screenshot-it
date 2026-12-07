@@ -3,6 +3,7 @@ import { chromium, errors } from "playwright-core";
 import { captureThemes, isWebUrl, viewports, websiteUrl, type CaptureTheme, type Viewport } from "@/lib/capture-options";
 import { dismissCapturePopups } from "@/lib/capture-popups";
 import { publicAddress, startCaptureProxy } from "@/lib/capture-proxy";
+import { checkCaptureRateLimit } from "@/lib/capture-rate-limit";
 import { maxCaptureHeight, openCapturePage, prepareScreenshot, waitForCaptureReady } from "@/lib/prepare-screenshot";
 
 export const maxDuration = 60;
@@ -175,6 +176,22 @@ export async function POST(request: Request) {
     url = websiteUrl(input.url);
   } catch {
     return Response.json({ error: "Enter a valid public HTTP or HTTPS website URL." }, { status: 400 });
+  }
+
+  try {
+    const { success, reset } = await checkCaptureRateLimit(request);
+    if (!success) {
+      const retryAfter = Math.max(1, Math.ceil((reset - Date.now()) / 1_000));
+      return Response.json({ error: `Too many capture requests. Try again in ${retryAfter}s.` }, {
+        status: 429,
+        headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" },
+      });
+    }
+  } catch {
+    return Response.json({ error: "Capture rate limiting is temporarily unavailable. Try again shortly." }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
   }
 
   if (activeCaptures >= 2) return Response.json({ error: "The capture browser is busy. Try again shortly." }, { status: 429 });

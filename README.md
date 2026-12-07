@@ -68,7 +68,7 @@ The app uses Next.js, React, and shadcn/ui. The server validates the URL and use
 
 ```bash
 pnpm lint
-node --test tests/capture-rendering.test.mjs
+node --test tests/capture-rendering.test.mjs tests/capture-rate-limit.test.mjs
 pnpm build
 pnpm start
 ```
@@ -79,7 +79,11 @@ The rendering tests use Chrome or Chromium and cover scroll reveals, website the
 
 Deploy with the Next.js preset and Node.js 22.x or 24.x. Enable **Access to System Environment Variables** in the Vercel project's environment settings so the capture route can detect `VERCEL=1`. The route uses the packaged serverless Chromium binary on Vercel and streams PNG responses. The project includes the browser binary and Playwright metadata in the screenshot function's build trace.
 
+To share rate limits across Vercel instances, create an [Upstash Redis database](https://upstash.com/docs/redis/overall/getstarted), add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to the Vercel project's environment variables, then redeploy. When neither variable is set, each instance tracks its own limit in memory. If Redis is configured but unavailable, the capture API returns HTTP `503`.
+
 ## Capture limits and troubleshooting
+
+The screenshot API accepts five requests that pass input validation per fixed one-minute window, based on Vercel's client IP header. Outside Vercel, all callers share a single quota. Requests over the limit receive HTTP `429` with a `Retry-After` header. Requests that fail during capture still count toward the quota.
 
 Each URL captures one document. Full-page captures support up to 4,096 pixels wide, 16,000 pixels high, and 24 megapixels. For oversized pages, turn off **Full page** to capture the selected viewport.
 
