@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Screenshot It
 
-## Getting Started
+Screenshot It turns a public web page into a PNG. Capture the entire scrollable page or its visible area at a preset screen size, then enlarge, crop, or download the result.
 
-First, run the development server:
+## Features
+
+- Six viewport presets from compact mobile to wide desktop.
+- Full-page and viewport captures, with a separate light or dark preference for websites that support it.
+- Reduced motion and a scroll pass to help lazy-loaded images and scroll-reveal content render before capture.
+- Automatic dismissal of recognized optional cookie and sign-in prompts when a reject or close control is available.
+- A scrollable, enlarged preview and in-browser cropping by drag selection or exact pixel bounds. Restore the original or download either version as a PNG.
+- A light and dark editor theme that follows the system preference until you choose one.
+
+## Run locally
+
+Use Node.js 22.18 or later and pnpm 12.26.0, the version declared in [`package.json`](package.json). Chrome or Chromium must be available on the machine running the app.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open the local URL printed in the terminal, typically [localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+If Chrome is unavailable, install the Playwright Chromium build with `pnpm exec playwright-core install chromium`. On Linux, use `pnpm exec playwright-core install --with-deps chromium` to install the browser and its system dependencies together. Run the app as a user that can launch sandboxed Chromium.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+To use a specific Chrome or Chromium binary, set `SCREENSHOT_CHROMIUM_PATH` to its absolute path in the runtime environment. This setting is optional.
 
-## Learn More
+## Capture a page
 
-To learn more about Next.js, take a look at the following resources:
+1. Paste a public URL and choose a screen size.
+2. Set **Website theme** to **Default**, **Light**, or **Dark**. This sets the browser preference for the capture. The website decides how to respond to it.
+3. Enable **Full page** for the entire scrollable document or turn it off for the visible viewport. Select **Capture screenshot**.
+4. Click the image to enlarge it. To crop, select **Crop**, drag a selection or enter pixel bounds, and apply it. Select **Download** to save the result.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Preset | API value | Viewport |
+| --- | --- | --- |
+| Wide desktop | `wide` | 1920 × 1080 |
+| Desktop | `desktop` | 1440 × 900 |
+| Laptop | `laptop` | 1280 × 800 |
+| Tablet | `tablet` | 768 × 1024 |
+| Mobile | `mobile` | 390 × 844 |
+| Compact mobile | `compact` | 360 × 800 |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Capture API
 
-## Deploy on Vercel
+`POST /api/screenshot` accepts JSON. `url` and `viewport` are required. `fullPage` defaults to `true` and `theme` defaults to `default`. The endpoint returns `image/png` on success and a JSON object with an `error` message on failure.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+curl --fail-with-body http://localhost:3000/api/screenshot \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/","viewport":"desktop","fullPage":true,"theme":"default"}' \
+  --output screenshot.png
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## How it works
+
+The app uses Next.js, React, and shadcn/ui. The server validates the URL and uses Playwright to open it in a fresh Chromium session through a proxy that restricts requests to public addresses. The route returns the PNG with `Cache-Control: no-store`. The editor previews and crops the image in the browser.
+
+- [`app/page.tsx`](app/page.tsx) contains the capture form, preview, and crop editor.
+- [`app/api/screenshot/route.ts`](app/api/screenshot/route.ts) handles capture requests and errors.
+- [`lib/capture-options.ts`](lib/capture-options.ts) defines the viewport and theme options.
+- [`lib/capture-proxy.ts`](lib/capture-proxy.ts) validates public network destinations.
+- [`lib/prepare-screenshot.ts`](lib/prepare-screenshot.ts) handles navigation and gives the page time to render.
+- [`lib/capture-popups.ts`](lib/capture-popups.ts) handles supported cookie and account prompts.
+
+## Tests and production
+
+```bash
+pnpm lint
+node --test tests/capture-rendering.test.mjs
+pnpm build
+pnpm start
+```
+
+The rendering tests use Chrome or Chromium and cover scroll reveals, website theme preferences, stalled scripts, HTTP errors, and popup dismissal. The production app needs a Node.js host with outbound access to the websites being captured.
+
+## Capture limits and troubleshooting
+
+Each URL captures one document. Full-page captures support up to 4,096 pixels wide, 16,000 pixels high, and 24 megapixels. For oversized pages, turn off **Full page** to capture the selected viewport.
+
+If a URL times out, check whether the machine running the app can reach it. A site can deny access or rate-limit requests from the capture browser. Error messages distinguish these cases from browser startup and rendering failures.
+
+## Credits
+
+The sample screenshot shows the [Arches National Park website](https://www.nps.gov/arch/index.htm) from the U.S. National Park Service.
